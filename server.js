@@ -129,22 +129,24 @@ const server = http.createServer((req, res) => {
     return send(res, 200, { seq: log.length, acts: log.slice(since), box: BOX, addr: ADDR, here: here() });
   }
 
-  // ── 起きたことを受け取る ──
-  if (p === '/log/act' && req.method === 'POST') {
+  // ── 受け取って、返す。端末との行き来はこの1本だけ ──
+  // 送信と受信を別々にすると、行き違いで記録が飛ぶ。1往復にまとめて防ぐ
+  if (p === '/log/sync' && req.method === 'POST') {
     return body(req, (b) => {
       if (!b || !Array.isArray(b.acts)) return send(res, 400, { err: '読めません' });
       if (b.me) seen[b.me] = Date.now();
-      if (!day) day = nightOf();
       const now = clock();
       for (const a of b.acts) {
         if (!a || typeof a.t !== 'string') continue;
+        if (!day) day = nightOf();
         a.at = now;                      // 時刻は店の時計で1本にそろえる
         a.dev = b.me || null;
         log.push(a);
       }
-      save();
+      if (b.acts.length) save();
       const since = Math.max(0, Math.min(log.length, Number(b.since) || 0));
-      send(res, 200, { seq: log.length, acts: log.slice(since), box: BOX, addr: ADDR, here: here() });
+      send(res, 200, { seq: log.length, since: since, acts: log.slice(since),
+                       box: BOX, addr: ADDR, here: here() });
     });
   }
 
