@@ -1484,6 +1484,14 @@ function drawWho(){
   }
 }
 
+/* URLで指されたが、まだ入っていないので開けなかった板。
+   暗証番号を通ったあと、ここへ連れていく。
+   これが無いと、人に渡した住所がいつも最初の画面に化ける */
+var want = null;
+function remember(file){
+  if (BOARDS[file] && !allowedFor(roleNow())[file]) want = file;
+}
+
 /* 役割が変わったら一覧を作り直し、見てはいけない板にいたら追い出す */
 var curRole = null;
 function sync(){
@@ -1493,6 +1501,8 @@ function sync(){
   drawWho();
   drawRail(rk);
   var ok = allowedFor(rk);
+  /* 入った直後。URLで指されていた板が、この役割なら開ける */
+  if (want && ok[want]) { var w = want; want = null; go(w); return true; }
   if (!cur || !ok[cur]) go(FIRST[rk]);
   return true;
 }
@@ -1512,6 +1522,7 @@ SILLAGE.on(function(){
 });
 
 document.getElementById('sgOut').addEventListener('click', function(){
+  want = null;                 /* 自分で出たのだから、行き先は持ち越さない */
   SILLAGE.A.signOut();
 });
 /* SILLAGE の文字＝自分の持ち場に戻る。携帯で行き止まりに入っても必ず出られる */
@@ -1531,13 +1542,17 @@ document.getElementById('sgReset').addEventListener('click', function(){
   drawWho();
   drawRail(rk);
   var ok = allowedFor(rk);
-  var want = location.hash.slice(1);
-  go(BOARDS[want] && ok[want] ? want : FIRST[rk]);
+  var w = location.hash.slice(1);
+  if (BOARDS[w] && ok[w]) { go(w); return; }
+  remember(w);                 /* まだ開けない＝入ったあとで連れていく */
+  go(FIRST[rk]);
 })();
 window.addEventListener('hashchange', function(){
   var f = location.hash.slice(1);
   if (BOARDS[f] && allowedFor(roleNow())[f]) { if (f !== cur) go(f); return; }
-  /* 見てはいけない板をURLで指された。住所だけ嘘が残らないように戻す */
+  /* 見てはいけない板をURLで指された。入ったあとで連れていく。
+     住所だけ嘘が残らないように、表示は今の板に戻す */
+  remember(f);
   if (cur) history.replaceState(null, '', '#' + cur);
 });
 </script>
